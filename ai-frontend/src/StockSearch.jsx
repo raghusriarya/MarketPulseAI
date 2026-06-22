@@ -34,7 +34,10 @@ function StockSearch({ onSelect }) {
   return (
     <Autocomplete
       freeSolo
-      sx={{ width: "100%" }}
+      fullWidth
+      sx={{
+        width: "100%",
+      }}
       options={options}
       loading={loading}
       onInputChange={(e, value) => fetchStocks(value)}

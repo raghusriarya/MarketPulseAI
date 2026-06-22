@@ -61,7 +61,7 @@ export default function TopStocksAI() {
           <CircularProgress />
         </Box>
       ) : (
-        <Grid container spacing={2}>
+        <Grid container spacing={2} sx={{ height: "80vh", overflow: "scroll" }}>
           {data?.map((stock, i) => (
             <Grid item xs={12} md={6} lg={4} key={i}>
               <Card
