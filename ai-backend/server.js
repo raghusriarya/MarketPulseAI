@@ -810,6 +810,54 @@ app.post("/fo/analyze", async (req, res) => {
     res.json({ error: "Analyze failed" });
   }
 });
+const MARKET_INDICES = [
+  { symbol: "^NSEI", name: "NIFTY 50" },
+  { symbol: "^BSESN", name: "SENSEX" },
+  { symbol: "^NSEBANK", name: "BANK NIFTY" },
+  { symbol: "^CNXIT", name: "NIFTY IT" },
+];
+
+const fetchIndexQuote = async ({ symbol, name }) => {
+  const response = await fetch(
+    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=5m`,
+    { agent },
+  );
+  const json = await response.json();
+  const result = json.chart?.result?.[0];
+  const meta = result?.meta;
+
+  if (!meta?.regularMarketPrice) {
+    throw new Error(`No quote for ${symbol}`);
+  }
+
+  const price = meta.regularMarketPrice;
+  const prev = meta.chartPreviousClose || meta.previousClose || price;
+  const change = price - prev;
+  const closes = (result.indicators?.quote?.[0]?.close || []).filter(
+    (value) => value != null,
+  );
+
+  return {
+    symbol,
+    name,
+    price: round(price),
+    prevClose: round(prev),
+    change: round(change),
+    changePct: round((change / prev) * 100),
+    spark: closes.slice(-24).map((value) => round(value)),
+  };
+};
+
+app.get("/market/indices", async (req, res) => {
+  try {
+    const quotes = await Promise.all(MARKET_INDICES.map(fetchIndexQuote));
+    res.json({ source: "live", quotes });
+  } catch (err) {
+    console.error(err);
+    res.status(502).json({ error: "Index feed unavailable" });
+  }
+});
+
 // ===============================
 // 🚀 START SERVER AFTER CSV LOAD
 // ===============================
