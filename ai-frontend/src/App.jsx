@@ -1,15 +1,32 @@
-import { Box, Button, Divider, Typography } from "@mui/material";
+import { Box, Button, Typography } from "@mui/material";
+import {
+  BarChart3,
+  CandlestickChart,
+  LayoutDashboard,
+  LineChart,
+} from "lucide-react";
 import { useState } from "react";
+import Dashboard from "./Dashboard";
 import FuturesOptions from "./FuturesOptions";
+import IndexTicker from "./IndexTicker";
 import StockCard from "./StockCard";
 import StockSearch from "./StockSearch";
 import TopStocksAI from "./TopStocksDashboard";
+import { useIndexStream } from "./useIndexStream";
+
+const NAV = [
+  { label: "Dashboard", icon: LayoutDashboard },
+  { label: "Stock Insights", icon: LineChart },
+  { label: "F&O", icon: CandlestickChart },
+  { label: "Equities", icon: BarChart3 },
+];
 
 function App() {
   const [selectedStock, setSelectedStock] = useState(null);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [value, setValue] = useState(0);
+  const { quotes, source } = useIndexStream();
 
   const sendMessage = async () => {
     const symbol = selectedStock?.value;
@@ -48,123 +65,96 @@ function App() {
   return (
     <Box
       sx={{
-        flexGrow: 1,
-        minWidth: 0,
-        width: "100%",
-        overflowX: "hidden",
+        minHeight: "100vh",
+        display: "flex",
+        flexDirection: "column",
+        backgroundColor: "background.default",
+        color: "text.primary",
       }}
     >
+      <IndexTicker quotes={quotes} source={source} />
       <Box
         sx={{
           display: "flex",
-          flexDirection: {
-            xs: "column",
-            md: "row",
-          },
-          minHeight: "100vh",
-          backgroundColor: "background.default",
-          color: "text.primary",
+          flexDirection: { xs: "column", md: "row" },
+          flex: 1,
+          minWidth: 0,
         }}
       >
-        {/* Sidebar */}
         <Box
+          component="nav"
           sx={{
-            width: {
-              xs: "100%",
-              md: 220,
-            },
-            borderRight: {
-              md: "1px solid #30363d",
-            },
-            borderBottom: {
-              xs: "1px solid #30363d",
-              md: "none",
-            },
+            width: { xs: "100%", md: 232 },
+            flexShrink: 0,
+            borderRight: { md: "1px solid #243041" },
+            borderBottom: { xs: "1px solid #243041", md: "none" },
+            backgroundColor: "#0e141b",
             p: 2,
           }}
         >
-          <Typography
-            variant="h6"
-            sx={{
-              mb: 2,
-              fontWeight: 600,
-              textAlign: {
-                xs: "center",
-                md: "left",
-              },
-              background: "linear-gradient(270deg,#ff4d4f,#52c41a,#ff4d4f)",
-              backgroundSize: "400% 400%",
-              WebkitBackgroundClip: "text",
-              WebkitTextFillColor: "transparent",
-              animation: "gradientMove 4s ease infinite",
-
-              "@keyframes gradientMove": {
-                "0%": {
-                  backgroundPosition: "0% 50%",
-                },
-                "50%": {
-                  backgroundPosition: "100% 50%",
-                },
-                "100%": {
-                  backgroundPosition: "0% 50%",
-                },
-              },
-            }}
-          >
-            MarketPulse AI
-          </Typography>
-
-          <Divider sx={{ mb: 2 }} />
+          <Box sx={{ mb: 2, px: 1 }}>
+            <Typography variant="h6">MarketPulse</Typography>
+            <Typography sx={{ fontSize: 12, color: "text.secondary" }}>
+              India markets desk
+            </Typography>
+          </Box>
 
           <Box
             sx={{
               display: "flex",
-              flexDirection: {
-                xs: "row",
-                md: "column",
-              },
-              gap: 1,
+              flexDirection: { xs: "row", md: "column" },
+              gap: 0.5,
               overflowX: "auto",
             }}
           >
-            {["Stock Insights", "F&O", "Equities"].map((item, i) => (
-              <Box
-                key={i}
-                onClick={() => setValue(i)}
-                sx={{
-                  p: 1.5,
-                  cursor: "pointer",
-                  borderRadius: 1,
-                  whiteSpace: "nowrap",
-                  fontSize: "14px",
-                  textAlign: "center",
-                  backgroundColor: value === i ? "#21262d" : "transparent",
-
-                  "&:hover": {
-                    backgroundColor: "#21262d",
-                  },
-                }}
-              >
-                {item}
-              </Box>
-            ))}
+            {NAV.map((item, i) => {
+              const Icon = item.icon;
+              const active = value === i;
+              return (
+                <Box
+                  key={item.label}
+                  component="button"
+                  type="button"
+                  onClick={() => setValue(i)}
+                  sx={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.25,
+                    px: 1.25,
+                    py: 1,
+                    cursor: "pointer",
+                    border: 0,
+                    font: "inherit",
+                    textAlign: "left",
+                    width: { xs: "auto", md: "100%" },
+                    borderRadius: 1.5,
+                    whiteSpace: "nowrap",
+                    fontSize: 14,
+                    fontWeight: active ? 650 : 500,
+                    color: active ? "#f4f7fb" : "text.secondary",
+                    backgroundColor: active ? "#1a2636" : "transparent",
+                    "&:hover": { backgroundColor: "#172232" },
+                  }}
+                >
+                  <Icon size={16} />
+                  {item.label}
+                </Box>
+              );
+            })}
           </Box>
         </Box>
 
-        {/* Main Content */}
         <Box
+          component="main"
           sx={{
             flex: 1,
-            p: {
-              xs: 1,
-              sm: 2,
-              md: 3,
-            },
-            width: "100%",
-            overflowX: "hidden",
+            minWidth: 0,
+            p: { xs: 1.5, sm: 2, md: 3 },
           }}
         >
-          {value === 0 && (
+          {value === 0 && <Dashboard quotes={quotes} source={source} />}
+
+          {value === 1 && (
             <>
               {/* Search Section */}
               <Box
@@ -179,9 +169,9 @@ function App() {
                     xs: "stretch",
                     sm: "center",
                   },
-                  border: "1px solid #30363d",
+                  border: "1px solid #243041",
                   p: 2,
-                  backgroundColor: "#0d1117",
+                  backgroundColor: "#12181f",
                   borderRadius: 2,
                 }}
               >
@@ -208,12 +198,10 @@ function App() {
                       xs: "100%",
                       sm: 140,
                     },
-                    fontFamily: "JetBrains Mono",
-                    textTransform: "none",
-                    backgroundColor: "#238636",
+                    backgroundColor: "#1f6feb",
 
                     "&:hover": {
-                      backgroundColor: "#2ea043",
+                      backgroundColor: "#388bfd",
                     },
                   }}
                 >
@@ -226,7 +214,7 @@ function App() {
                 <Box
                   sx={{
                     mt: 2,
-                    border: "1px solid #30363d",
+                    border: "1px solid #243041",
                     borderRadius: 2,
                     p: {
                       xs: 1,
@@ -241,7 +229,7 @@ function App() {
             </>
           )}
 
-          {value === 1 && (
+          {value === 2 && (
             <Box
               sx={{
                 display: "flex",
@@ -254,11 +242,12 @@ function App() {
             </Box>
           )}
 
-          {value === 2 && (
+          {value === 3 && (
             <Box
               sx={{
-                border: "1px solid #30363d",
+                border: "1px solid #243041",
                 borderRadius: 2,
+                backgroundColor: "#12181f",
                 p: {
                   xs: 1,
                   sm: 2,

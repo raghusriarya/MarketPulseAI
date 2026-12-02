@@ -95,8 +95,7 @@ function FuturesOptions() {
       sx={{
         fontFamily: "JetBrains Mono",
         color: "#c9d1d9",
-        height: "100vh",
-        overflow: "hidden", // 🔥 fix scroll nesting
+        minHeight: 520,
         display: "flex",
         flexDirection: "column",
       }}

@@ -134,7 +134,7 @@ export default function TopStocksAI() {
       )}
 
       {/* 🪫 NO DATA */}
-      {!loading && data?.length === 0 && (
+      {!loading && type && data?.length === 0 && (
         <Box textAlign="center" mt={5}>
           <Typography>No stocks found</Typography>
         </Box>

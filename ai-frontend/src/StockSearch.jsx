@@ -52,8 +52,7 @@ function StockSearch({ onSelect }) {
           placeholder="Search stock (e.g. RELIANCE)"
           sx={{
             "& .MuiOutlinedInput-root": {
-              backgroundColor: "#0d1117",
-              fontFamily: "JetBrains Mono",
+              backgroundColor: "#0e141b",
               height: 40,
             },
           }}
