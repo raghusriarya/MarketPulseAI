@@ -21,7 +21,7 @@ export default function Chat() {
       { role: "ai", text: "" },
     ]);
 
-    const res = await fetch("http://localhost:5000/chat", {
+    const res = await fetch("http://localhost:5001/chat", {
       method: "POST",
       body: JSON.stringify({ message: userMsg }),
       headers: { "Content-Type": "application/json" },

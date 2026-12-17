@@ -5,7 +5,7 @@ export default function StockChat() {
   const [messages, setMessages] = useState([]);
 
   const sendMessage = async () => {
-    const res = await fetch("http://localhost:5000/chat-stock", {
+    const res = await fetch("http://localhost:5001/chat-stock", {
       method: "POST",
       body: JSON.stringify({ message: input }),
       headers: { "Content-Type": "application/json" },

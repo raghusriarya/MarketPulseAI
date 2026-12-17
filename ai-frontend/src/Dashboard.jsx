@@ -1,5 +1,5 @@
 import { Box, Chip, Typography } from "@mui/material";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 const inr = new Intl.NumberFormat("en-IN", {
   minimumFractionDigits: 2,
@@ -174,11 +174,10 @@ export default function Dashboard({ quotes, source }) {
         minute: "2-digit",
         hourCycle: "h23",
       }).format(new Date());
-
       setUpdates((current) => {
         if (current[0] && Date.now() - current[0].at < 15000) return current;
         const note = {
-          id: `${leader.symbol}-${time}-${leader.price}`,
+          id: crypto.randomUUID(),
           at: Date.now(),
           time,
           title: `${leader.name} leads the tape at ${leader.changePct >= 0 ? "+" : ""}${leader.changePct.toFixed(2)}%`,
@@ -264,7 +263,7 @@ export default function Dashboard({ quotes, source }) {
           }}
         >
           <Typography sx={{ fontWeight: 700, mb: 1.5 }}>Market updates</Typography>
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5 }}>
+          <Box sx={{ display: "flex", flexDirection: "column", gap: 1.5,maxHeight:"600px",overflow:"scroll" }}>
             {(updates.length
               ? updates
               : [

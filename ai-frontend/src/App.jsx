@@ -13,6 +13,7 @@ import StockCard from "./StockCard";
 import StockSearch from "./StockSearch";
 import TopStocksAI from "./TopStocksDashboard";
 import { useIndexStream } from "./useIndexStream";
+import StockAIChat from "./components/StockAIChat/StockAIChat";
 
 const NAV = [
   { label: "Dashboard", icon: LayoutDashboard },
@@ -259,6 +260,7 @@ function App() {
           )}
         </Box>
       </Box>
+      <StockAIChat />
     </Box>
   );
 }
