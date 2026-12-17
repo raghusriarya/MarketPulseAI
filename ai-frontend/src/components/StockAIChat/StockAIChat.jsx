@@ -20,8 +20,8 @@ import {
 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-const API_URL = "http://localhost:5001/api/chat";
-
+// const API_URL = "http://localhost:5001/api/chat";
+const API_URL = `${import.meta.env.VITE_API_URL}/api/chat`;
 const DAILY_LIMIT = 5;
 
 // Generate a unique ID for each browser
