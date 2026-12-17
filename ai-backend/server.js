@@ -6,8 +6,14 @@ import express from "express";
 import fs from "fs";
 import https from "https";
 import fetch from "node-fetch";
-
+import OpenAI from "openai";
+import crypto from "crypto";
+import path from "path";
 dotenv.config();
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+const PORT = process.env.PORT || 5001;
 
 const app = express();
 // app.use(cors());
@@ -25,6 +31,50 @@ let stockList = [];
 let watchlist = {};
 let breakout = "NONE";
 let srSignal = "HOLD";
+const USAGE_FILE = path.join(process.cwd(), "data", "chat-usage.json");
+
+const MAX_DAILY_QUESTIONS = 5;
+if (!fs.existsSync(path.dirname(USAGE_FILE))) {
+  fs.mkdirSync(path.dirname(USAGE_FILE), {
+    recursive: true,
+  });
+}
+
+if (!fs.existsSync(USAGE_FILE)) {
+  fs.writeFileSync(USAGE_FILE, "{}");
+}
+
+const getToday = () => {
+  return new Date().toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata",
+  });
+};
+
+const getUsageData = () => {
+  const directory = path.dirname(USAGE_FILE);
+
+  if (!fs.existsSync(directory)) {
+    fs.mkdirSync(directory, { recursive: true });
+  }
+
+  if (!fs.existsSync(USAGE_FILE)) {
+    fs.writeFileSync(USAGE_FILE, JSON.stringify({}));
+  }
+
+  try {
+    return JSON.parse(fs.readFileSync(USAGE_FILE, "utf8"));
+  } catch (error) {
+    console.error("Usage file read error:", error);
+    return {};
+  }
+};
+
+const saveUsageData = (data) => {
+  fs.writeFileSync(
+    USAGE_FILE,
+    JSON.stringify(data, null, 2)
+  );
+};
 // ===============================
 // 🔥 LOAD CSV (NSE STOCKS)
 // ===============================
@@ -857,6 +907,187 @@ app.get("/market/indices", async (req, res) => {
     res.status(502).json({ error: "Index feed unavailable" });
   }
 });
+app.post("/api/chat", async (req, res) => {
+  try {
+    const { messages, clientId } = req.body;
+
+    // Validate client ID
+    if (
+      !clientId ||
+      !/^[0-9a-f-]{36}$/i.test(clientId)
+    ) {
+      return res.status(400).json({
+        error: "Invalid client ID",
+      });
+    }
+
+    // Validate messages
+    if (!Array.isArray(messages) || messages.length === 0) {
+      return res.status(400).json({
+        error: "Messages are required",
+      });
+    }
+
+    const validMessages = messages
+      .filter(
+        (msg) =>
+          ["user", "assistant"].includes(msg.role) &&
+          typeof msg.content === "string" &&
+          msg.content.trim()
+      )
+      .slice(-20)
+      .map((msg) => ({
+        role: msg.role,
+        content: msg.content.slice(0, 8000),
+      }));
+
+    // Last message must be from user
+    if (
+      validMessages.length === 0 ||
+      validMessages[validMessages.length - 1].role !== "user"
+    ) {
+      return res.status(400).json({
+        error: "Please send a valid user message",
+      });
+    }
+
+    // Check daily question limit
+    const usageData = getUsageData();
+    const today = getToday();
+
+    if (!usageData[clientId] || usageData[clientId].date !== today) {
+      usageData[clientId] = {
+        date: today,
+        count: 0,
+      };
+    }
+
+    if (usageData[clientId].count >= MAX_DAILY_QUESTIONS) {
+      return res.status(429).json({
+        error: "Daily limit reached. You can ask only 5 questions per day.",
+        limit: MAX_DAILY_QUESTIONS,
+        remaining: 0,
+      });
+    }
+
+    // Reserve one question
+    usageData[clientId].count += 1;
+    saveUsageData(usageData);
+
+    const remaining =
+      MAX_DAILY_QUESTIONS - usageData[clientId].count;
+
+    // Market Mind system prompt
+    const systemPrompt = `
+You are Market Mind, the AI market assistant inside Market Pulse AI.
+
+Your purpose:
+- Explain Indian financial markets in simple language.
+- Help users understand NSE and BSE.
+- Explain NIFTY 50, BANK NIFTY and SENSEX.
+- Explain stocks, investing concepts and market terminology.
+- Explain fundamental and technical analysis.
+- Explain indicators, charts and risk management.
+
+Rules:
+1. Use simple English.
+2. Keep answers clear and concise.
+3. Use headings and bullet points when useful.
+4. Never invent live stock prices or market movements.
+5. If live data is unavailable, clearly mention that you cannot verify it.
+6. Never guarantee profits or certain outcomes.
+7. Do not provide personalised buy or sell recommendations.
+8. Provide educational information only.
+9. Politely redirect questions unrelated to financial markets.
+10. Maintain a friendly and professional tone.
+
+Your name is Market Mind.
+Your application name is Market Pulse AI.
+`;
+
+    let streamStarted = false;
+
+    try {
+      // Call OpenAI
+      const stream = await openai.chat.completions.create({
+        model: process.env.OPENAI_MODEL || "gpt-4o-mini",
+        stream: true,
+        messages: [
+          {
+            role: "system",
+            content: systemPrompt,
+          },
+          ...validMessages,
+        ],
+      });
+
+      // SSE headers
+      res.setHeader("Content-Type", "text/event-stream");
+      res.setHeader("Cache-Control", "no-cache");
+      res.setHeader("Connection", "keep-alive");
+      res.setHeader("X-Accel-Buffering", "no");
+
+      res.flushHeaders?.();
+      streamStarted = true;
+
+      // Stream AI response
+      for await (const chunk of stream) {
+        const text = chunk.choices?.[0]?.delta?.content;
+
+        if (text) {
+          res.write(
+            `data: ${JSON.stringify({ text })}\n\n`
+          );
+        }
+      }
+
+      res.write("data: [DONE]\n\n");
+      res.end();
+
+    } catch (openaiError) {
+      console.error("Market Mind OpenAI error:", openaiError);
+
+      if (!streamStarted) {
+        return res.status(500).json({
+          error: "Unable to generate response. Please try again.",
+        });
+      }
+
+      res.write(
+        `data: ${JSON.stringify({
+          text: "\n\nSorry, something went wrong. Please try again.",
+        })}\n\n`
+      );
+
+      res.write("data: [DONE]\n\n");
+      res.end();
+    }
+
+  } catch (error) {
+    console.error("Market Mind API ERROR:", error);
+    console.error("Error message:", error.message);
+    console.error("Error stack:", error.stack);
+  
+    if (!res.headersSent) {
+      return res.status(500).json({
+        error: error.message || "Something went wrong",
+      });
+    }
+  
+    res.end();
+  }
+});
+app.get("/", (req, res) => {
+  res.status(200).send("Market Pulse AI Backend is running 🚀");
+});
+
+app.get("/api/health", (req, res) => {
+  res.json({
+    success: true,
+    message: "Backend is running",
+  });
+});
+
 
 // ===============================
 // 🚀 START SERVER AFTER CSV LOAD
@@ -864,8 +1095,9 @@ app.get("/market/indices", async (req, res) => {
 const startServer = async () => {
   await loadStocks();
 
-  app.listen(5000, () => {
-    console.log("Server running http://localhost:5000 🚀");
+
+  app.listen(PORT, () => {
+    console.log(`Server running http://localhost:${PORT} 🚀`);
   });
 };
 
