@@ -867,36 +867,73 @@ const MARKET_INDICES = [
   { symbol: "^CNXIT", name: "NIFTY IT" },
 ];
 
+
 const fetchIndexQuote = async ({ symbol, name }) => {
-  const response = await fetch(
-    `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=5m`,
-    { agent },
-  );
-  const json = await response.json();
-  const result = json.chart?.result?.[0];
-  const meta = result?.meta;
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=1d&interval=5m`;
 
-  if (!meta?.regularMarketPrice) {
-    throw new Error(`No quote for ${symbol}`);
+  try {
+    const response = await fetch(url, {
+      agent,
+      headers: {
+        "User-Agent": "Mozilla/5.0",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+
+    // Yahoo Finance rate limit
+    if (response.status === 429) {
+      console.warn(`Yahoo Finance rate limit reached: ${symbol}`);
+      return null;
+    }
+
+    if (!response.ok) {
+      console.error(
+        `Yahoo Finance HTTP error for ${symbol}: ${response.status}`
+      );
+      return null;
+    }
+
+    let json;
+
+    try {
+      json = await response.json();
+    } catch (error) {
+      console.error(`Invalid Yahoo Finance response for ${symbol}`);
+      return null;
+    }
+
+    const result = json.chart?.result?.[0];
+    const meta = result?.meta;
+
+    if (!meta?.regularMarketPrice) {
+      console.warn(`No quote available for ${symbol}`);
+      return null;
+    }
+
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || meta.previousClose || price;
+    const change = price - prev;
+
+    const closes = (result.indicators?.quote?.[0]?.close || [])
+      .filter((value) => value != null);
+
+    return {
+      symbol,
+      name,
+      price: round(price),
+      prevClose: round(prev),
+      change: round(change),
+      changePct: round((change / prev) * 100),
+      spark: closes.slice(-24).map((value) => round(value)),
+    };
+
+  } catch (error) {
+    console.error(`Failed to fetch index ${symbol}:`, error.message);
+    return null;
   }
-
-  const price = meta.regularMarketPrice;
-  const prev = meta.chartPreviousClose || meta.previousClose || price;
-  const change = price - prev;
-  const closes = (result.indicators?.quote?.[0]?.close || []).filter(
-    (value) => value != null,
-  );
-
-  return {
-    symbol,
-    name,
-    price: round(price),
-    prevClose: round(prev),
-    change: round(change),
-    changePct: round((change / prev) * 100),
-    spark: closes.slice(-24).map((value) => round(value)),
-  };
 };
+
 
 app.get("/market/indices", async (req, res) => {
   try {
